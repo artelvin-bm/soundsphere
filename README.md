@@ -2,6 +2,8 @@
 
 SoundSphere is a web-based music collaboration and production management system. It is designed to help musicians, producers, and collaborators manage music projects, upload audio files, assign tasks, and monitor project progress in one centralized platform.
 
+**[Try the live demo](https://artelvin-bm.github.io/soundsphere/)**
+
 ## Initial Prototype Scope
 
 This version is an initial academic software prototype built with React and Vite.
