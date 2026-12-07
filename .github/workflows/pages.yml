@@ -2,7 +2,7 @@ name: Deploy SoundSphere to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [pages-demo]
   workflow_dispatch:
 
 concurrency:
@@ -11,6 +11,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/pages-demo'
     runs-on: ubuntu-latest
     permissions:
       contents: read
