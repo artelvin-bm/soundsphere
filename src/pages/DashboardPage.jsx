@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import logo from "../assets/logo.png";
 import { api } from "../services/api";
 import DashboardStats from "../components/DashboardStats";
@@ -36,7 +36,8 @@ function DashboardPage({
 
   const [editingProject, setEditingProject] = useState(null);
   const [editingTask, setEditingTask] = useState(null);
-  const [projectCollaborators, setProjectCollaborators] = useState([]);
+  const [projectCollaborators, setProjectCollaborators] = useState(null);
+  const collaboratorRequest = useRef(0);
 
   async function loadProjects() {
     try {
@@ -44,9 +45,7 @@ function DashboardPage({
       const projectData = await api.getProjects(currentUser.id);
       setProjects(projectData);
 
-      if (projectData.length > 0 && !selectedProjectId) {
-        setSelectedProjectId(projectData[0].id);
-      }
+      setSelectedProjectId((current) => current ?? projectData[0]?.id ?? null);
     } catch (error) {
       showMessage(error.message);
     } finally {
@@ -60,6 +59,10 @@ function DashboardPage({
 
   const selectedProject =
     projects.find((project) => project.id === selectedProjectId) || projects[0];
+  const activeProjectId = selectedProject?.id;
+  const collaborators = projectCollaborators && projectCollaborators.projectId === activeProjectId
+    ? projectCollaborators.list
+    : [];
 
   const filteredProjects = projects.filter((project) =>
     `${project.title} ${project.description || ""}`
@@ -75,7 +78,7 @@ function DashboardPage({
           email: selectedProject.ownerEmail || currentUser.email,
           role: "Owner",
         },
-        ...projectCollaborators.map((collaborator) => ({
+        ...collaborators.map((collaborator) => ({
           id: collaborator.userId,
           name: collaborator.name,
           email: collaborator.email,
@@ -129,7 +132,7 @@ function DashboardPage({
         userRole: "Owner",
       };
 
-      setProjects([newProject, ...projects]);
+      setProjects((current) => [newProject, ...current]);
       setSelectedProjectId(newProject.id);
       showMessage("Project created.");
     } catch (error) {
@@ -141,16 +144,18 @@ function DashboardPage({
     try {
       await api.deleteProject(projectId);
 
-      const remainingProjects = projects.filter(
-        (project) => project.id !== projectId
-      );
-
-      setProjects(remainingProjects);
-      setSelectedProjectId(remainingProjects[0]?.id || null);
+      setProjects((current) => current.filter((project) => project.id !== projectId));
+      setSelectedProjectId((current) => current === projectId ? null : current);
       showMessage("Project deleted.");
     } catch (error) {
       showMessage(error.message);
     }
+  }
+
+  function updateProjectInView(projectId, change) {
+    setProjects((current) => current.map((project) =>
+      project.id === projectId ? change(project) : project
+    ));
   }
 
   async function deleteAudioFile(fileId) {
@@ -158,16 +163,10 @@ function DashboardPage({
     try {
       await api.deleteFile(selectedProject.id, fileId);
 
-      const updatedProjects = projects.map((project) => {
-        if (project.id !== selectedProject.id) return project;
-
-        return {
-          ...project,
-          files: project.files.filter((file) => file.id !== fileId),
-        };
-      });
-
-      setProjects(updatedProjects);
+      updateProjectInView(selectedProject.id, (project) => ({
+        ...project,
+        files: project.files.filter((file) => file.id !== fileId),
+      }));
       showMessage("Audio file deleted.");
     } catch (error) {
       showMessage(error.message);
@@ -191,17 +190,11 @@ function DashboardPage({
       const label = `Version ${selectedProject.files.length + 1}`;
       const savedFile = await api.addFile(selectedProject.id, file, label);
 
-      const updatedProjects = projects.map((project) => {
-        if (project.id !== selectedProject.id) return project;
-
-        return {
-          ...project,
-          files: [savedFile, ...project.files],
-        };
-      });
-
-      setProjects(updatedProjects);
-      showMessage("Audio file record saved to Azure SQL.");
+      updateProjectInView(selectedProject.id, (project) => ({
+        ...project,
+        files: [savedFile, ...project.files],
+      }));
+      showMessage("Audio saved in this browser.");
     } catch (error) {
       showMessage(error.message);
     }
@@ -216,17 +209,11 @@ function DashboardPage({
 
       const savedTask = await api.addTask(selectedProject.id, title, assignee);
 
-      const updatedProjects = projects.map((project) => {
-        if (project.id !== selectedProject.id) return project;
-
-        return {
-          ...project,
-          tasks: [...project.tasks, savedTask],
-        };
-      });
-
-      setProjects(updatedProjects);
-      showMessage("Task saved to Azure SQL.");
+      updateProjectInView(selectedProject.id, (project) => ({
+        ...project,
+        tasks: [...project.tasks, savedTask],
+      }));
+      showMessage("Task added.");
     } catch (error) {
       showMessage(error.message);
     }
@@ -238,33 +225,13 @@ function DashboardPage({
     try {
       await api.deleteTask(selectedProject.id, taskId);
 
-      const updatedProjects = projects.map((project) => {
-        if (project.id !== selectedProject.id) return project;
-
-        return {
-          ...project,
-          tasks: project.tasks.filter((task) => task.id !== taskId),
-        };
-      });
-
-      setProjects(updatedProjects);
+      updateProjectInView(selectedProject.id, (project) => ({
+        ...project,
+        tasks: project.tasks.filter((task) => task.id !== taskId),
+      }));
       showMessage("Task deleted.");
     } catch (error) {
-      const updatedProjects = projects.map((project) => {
-        if (project.id !== selectedProject.id) return project;
-
-        return {
-          ...project,
-          tasks: project.tasks.filter((task) => task.id !== taskId),
-        };
-      });
-
-      setProjects(updatedProjects);
-      showMessage(
-        error.message === "Task not found."
-          ? "Task was already removed. The list has been refreshed."
-          : error.message
-      );
+      showMessage(error.message);
     }
   }
 
@@ -274,18 +241,10 @@ function DashboardPage({
 
       const updatedTask = await api.toggleTask(selectedProject.id, taskId);
 
-      const updatedProjects = projects.map((project) => {
-        if (project.id !== selectedProject.id) return project;
-
-        return {
-          ...project,
-          tasks: project.tasks.map((task) =>
-            task.id === taskId ? updatedTask : task
-          ),
-        };
-      });
-
-      setProjects(updatedProjects);
+      updateProjectInView(selectedProject.id, (project) => ({
+        ...project,
+        tasks: project.tasks.map((task) => task.id === taskId ? updatedTask : task),
+      }));
     } catch (error) {
       showMessage(error.message);
     }
@@ -328,27 +287,20 @@ function DashboardPage({
   }
 
   async function saveProjectEdits(updatedValues) {
-    if (!selectedProject) return;
+    if (!editingProject) return;
 
     try {
       const updatedProject = await api.updateProject(
-        selectedProject.id,
+        editingProject.id,
         updatedValues.title,
         updatedValues.description
       );
 
-      const updatedProjects = projects.map((project) => {
-        if (project.id !== selectedProject.id) return project;
-
-        return {
-          ...project,
-          ...updatedProject,
-          files: project.files,
-          tasks: project.tasks,
-        };
-      });
-
-      setProjects(updatedProjects);
+      updateProjectInView(editingProject.id, (project) => ({
+        ...project,
+        title: updatedProject.title,
+        description: updatedProject.description,
+      }));
       setEditingProject(null);
       showMessage("Project updated.");
     } catch (error) {
@@ -356,30 +308,20 @@ function DashboardPage({
     }
   }
 
-  async function updateTask(taskId, updatedValues) {
-    if (!selectedProject) return;
-
+  async function updateTask(projectId, taskId, updatedValues) {
     try {
       const updatedTask = await api.updateTask(
-        selectedProject.id,
+        projectId,
         taskId,
         updatedValues.title,
         updatedValues.assignee,
         updatedValues.status
       );
 
-      const updatedProjects = projects.map((project) => {
-        if (project.id !== selectedProject.id) return project;
-
-        return {
-          ...project,
-          tasks: project.tasks.map((task) =>
-            task.id === taskId ? updatedTask : task
-          ),
-        };
-      });
-
-      setProjects(updatedProjects);
+      updateProjectInView(projectId, (project) => ({
+        ...project,
+        tasks: project.tasks.map((task) => task.id === taskId ? updatedTask : task),
+      }));
       setEditingTask(null);
       showMessage("Task updated.");
     } catch (error) {
@@ -388,23 +330,22 @@ function DashboardPage({
   }
 
   async function loadProjectCollaborators(projectId) {
+    const request = ++collaboratorRequest.current;
     if (!projectId) return;
 
     try {
-      const collaborators = await api.getCollaborators(projectId);
-      setProjectCollaborators(collaborators);
+      const list = await api.getCollaborators(projectId);
+      if (request === collaboratorRequest.current) {
+        setProjectCollaborators({ projectId, list });
+      }
     } catch (error) {
-      showMessage(error.message);
+      if (request === collaboratorRequest.current) showMessage(error.message);
     }
   }
 
   useEffect(() => {
-    if (selectedProject?.id) {
-      loadProjectCollaborators(selectedProject.id);
-    } else {
-      setProjectCollaborators([]);
-    }
-  }, [selectedProject?.id]);
+    loadProjectCollaborators(activeProjectId);
+  }, [activeProjectId]);
   
   return (
     <main className="dashboard-page">
@@ -416,8 +357,8 @@ function DashboardPage({
 
           <div>
             <h1>SoundSphere</h1>
-            <p>Azure SQL-powered music collaboration prototype</p>
-            <div className="connection-badge">Azure SQL Connected</div>
+            <p>Music projects, audio, and tasks in one workspace</p>
+            <div className="connection-badge">Browser demo</div>
           </div>
         </div>
 
@@ -434,14 +375,14 @@ function DashboardPage({
 
           <div className="user-box">
             <span>{currentUser.name}</span>
-            <button onClick={onLogout} className="icon-button">
+            <button type="button" onClick={onLogout} className="icon-button" aria-label="Log out">
               <LogOut size={18} />
             </button>
           </div>
         </div>
       </header>
 
-      {message && <p className="message">{message}</p>}
+      {message && <p className="message" role="status">{message}</p>}
 
       <DashboardStats stats={stats} />
 
@@ -515,36 +456,38 @@ function DashboardPage({
           ) : (
             <>
               <div className="workspace-header">
-              <div>
-                <h2>{selectedProject.title}</h2>
-                <p>{selectedProject.description || "No description provided."}</p>
-              </div>
+                <div>
+                  <h2>{selectedProject.title}</h2>
+                  <p>{selectedProject.description || "No description provided."}</p>
+                </div>
 
-              <div className="inline-actions">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={startEditingProject}
-                >
-                  Edit Project
-                </button>
+                {selectedProject.ownerId === currentUser.id && (
+                  <div className="inline-actions">
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={startEditingProject}
+                    >
+                      Edit Project
+                    </button>
 
-                <button
-                  className="danger-button"
-                  onClick={() =>
-                    openConfirmDialog({
-                      title: "Delete project?",
-                      message:
-                        "This will permanently delete the project, its tasks, audio file records, and related data.",
-                      confirmText: "Delete Project",
-                      onConfirm: () => deleteProject(selectedProject.id),
-                    })
-                  }
-                >
-                  Delete Project
-                </button>
+                    <button
+                      type="button"
+                      className="danger-button"
+                      onClick={() =>
+                        openConfirmDialog({
+                          title: "Delete project?",
+                          message: "This will permanently remove the project, its tasks, and its audio files.",
+                          confirmText: "Delete Project",
+                          onConfirm: () => deleteProject(selectedProject.id),
+                        })
+                      }
+                    >
+                      Delete Project
+                    </button>
+                  </div>
+                )}
               </div>
-            </div>
 
               <div className="progress-card">
                 <div className="progress-header">
@@ -573,7 +516,7 @@ function DashboardPage({
                       openConfirmDialog({
                         title: "Delete audio file?",
                         message:
-                          "This will remove the audio file from Azure Blob Storage and delete its record from Azure SQL.",
+                          "This will remove the audio file from this project in your browser.",
                         confirmText: "Delete Audio",
                         onConfirm: () => deleteAudioFile(fileId),
                       })
@@ -592,12 +535,12 @@ function DashboardPage({
                   <TaskList
                     tasks={selectedProject.tasks}
                     onToggleTask={toggleTaskStatus}
-                    onEditTask={(task) => setEditingTask(task)}
+                    onEditTask={(task) => setEditingTask({ ...task, projectId: selectedProject.id })}
                     onDeleteTask={(taskId) =>
                       openConfirmDialog({
                         title: "Delete task?",
                         message:
-                          "This will permanently delete this task from the project and remove its record from Azure SQL.",
+                          "This will permanently remove the task from this project.",
                         confirmText: "Delete Task",
                         onConfirm: () => deleteTask(taskId),
                       })
@@ -607,6 +550,7 @@ function DashboardPage({
               </div>
               <div className="collaboration-section">
                 <CollaboratorPanel
+                  key={selectedProject.id}
                   project={selectedProject}
                   currentUser={currentUser}
                   showMessage={showMessage}
@@ -634,20 +578,24 @@ function DashboardPage({
         }}
       />
 
-      <ProjectEditDialog
-        isOpen={Boolean(editingProject)}
-        project={editingProject}
-        onCancel={closeProjectEditDialog}
-        onSave={saveProjectEdits}
-      />
+      {editingProject && (
+        <ProjectEditDialog
+          key={editingProject.id}
+          project={editingProject}
+          onCancel={closeProjectEditDialog}
+          onSave={saveProjectEdits}
+        />
+      )}
 
-      <TaskEditDialog
-        isOpen={Boolean(editingTask)}
-        task={editingTask}
-        assigneeOptions={assigneeOptions}
-        onCancel={() => setEditingTask(null)}
-        onSave={(updatedValues) => updateTask(editingTask.id, updatedValues)}
-      />
+      {editingTask && (
+        <TaskEditDialog
+          key={editingTask.id}
+          task={editingTask}
+          assigneeOptions={assigneeOptions}
+          onCancel={() => setEditingTask(null)}
+          onSave={(updatedValues) => updateTask(editingTask.projectId, editingTask.id, updatedValues)}
+        />
+      )}
     </main>
   );
 }

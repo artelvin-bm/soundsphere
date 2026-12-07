@@ -2,13 +2,21 @@
 
 SoundSphere is a web-based music collaboration and production management system. It is designed to help musicians, producers, and collaborators manage music projects, upload audio files, assign tasks, and monitor project progress in one centralized platform.
 
+## GitHub Pages Demo
+
+[Open the SoundSphere browser demo](https://artelvin-bm.github.io/soundsphere/). Choose **Use demo account** to explore the sample project or create a local account.
+
+Projects, tasks, and demo accounts are stored in this browser. Uploaded audio is saved here for playback. Collaborator accounts can be tested by signing in to different accounts in the same browser.
+
+If you used the original GitHub Pages demo, your projects, tasks, and file details carry over. Upload the original audio files again to enable playback.
+
 ## Project Overview
 
 SoundSphere allows users to create music projects, upload audio files, assign production tasks, and track project progress through a dashboard. The system was developed as an academic software prototype to demonstrate software quality through working functionality, database integration, version control, modular design, input validation, and testing evidence.
 
-## Current Prototype Scope
+## Azure Prototype Scope
 
-The current prototype supports:
+The [upstream Azure version](https://github.com/artelvin-bm/soundsphere/tree/ui-functionality-improvements) supports:
 
 - User registration and login
 - Persistent login session

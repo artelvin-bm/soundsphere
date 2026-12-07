@@ -169,13 +169,8 @@ button {
   max-width: 620px;
 }
 
-.quality-box h2 {
-  margin-top: 0;
-}
-
-.quality-box li {
-  margin: 10px 0;
-  color: #edf4f8;
+.demo-login-button {
+  margin-top: 12px;
 }
 
 .auth-panel {

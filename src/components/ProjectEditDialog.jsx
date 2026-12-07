@@ -1,21 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-function ProjectEditDialog({ isOpen, project, onSave, onCancel }) {
-  const [form, setForm] = useState({
-    title: "",
-    description: "",
-  });
-
-  useEffect(() => {
-    if (project) {
-      setForm({
-        title: project.title || "",
-        description: project.description || "",
-      });
-    }
-  }, [project]);
-
-  if (!isOpen || !project) return null;
+function ProjectEditDialog({ project, onSave, onCancel }) {
+  const [form, setForm] = useState(() => ({
+    title: project.title || "",
+    description: project.description || "",
+  }));
 
   function submitForm(event) {
     event.preventDefault();

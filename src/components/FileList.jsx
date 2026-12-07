@@ -1,4 +1,41 @@
+import { useEffect, useState } from "react";
 import { Music, Trash2 } from "lucide-react";
+import { getAudioBlob } from "../services/browserAudio.js";
+
+function AudioPreview({ file }) {
+  const [url, setUrl] = useState(null);
+
+  useEffect(() => {
+    if (!file.isLocalAudio) return;
+
+    let active = true;
+    let objectUrl;
+    getAudioBlob(file.id)
+      .then((blob) => {
+        if (!active || !blob) return;
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setUrl(null);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [file.id, file.isLocalAudio]);
+
+  if (!url) {
+    return <p className="audio-note">Audio preview unavailable.</p>;
+  }
+
+  return (
+    <audio className="audio-player" aria-label={file.name} controls preload="metadata" src={url}>
+      Your browser does not support the audio element.
+    </audio>
+  );
+}
 
 function FileList({ files, onDeleteFile }) {
   if (files.length === 0) {
@@ -32,21 +69,7 @@ function FileList({ files, onDeleteFile }) {
               </button>
             </div>
 
-            {file.audioUrl ? (
-              <audio
-                className="audio-player"
-                controls
-                src={
-                  file.audioUrl?.startsWith("http")
-                    ? file.audioUrl
-                    : `${import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api"}${file.audioUrl?.replace("/api", "")}`
-                }
-              >
-                Your browser does not support the audio element.
-              </audio>
-            ) : (
-              <p className="audio-note">Audio stream unavailable.</p>
-            )}
+            <AudioPreview file={file} />
           </div>
         </div>
       ))}

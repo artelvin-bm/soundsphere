@@ -1,23 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-function TaskEditDialog({ isOpen, task, assigneeOptions = [], onSave, onCancel }) {
-  const [form, setForm] = useState({
-    title: "",
-    assignee: "",
-    status: "To Do",
-  });
-
-  useEffect(() => {
-    if (task) {
-      setForm({
-        title: task.title || "",
-        assignee: task.assignee || "",
-        status: task.status || "To Do",
-      });
-    }
-  }, [task]);
-
-  if (!isOpen || !task) return null;
+function TaskEditDialog({ task, assigneeOptions = [], onSave, onCancel }) {
+  const [form, setForm] = useState(() => ({
+    title: task.title || "",
+    assignee: task.assignee === "Unassigned" ? "" : task.assignee || "",
+    status: task.status || "To Do",
+  }));
 
   function submitForm(event) {
     event.preventDefault();
@@ -49,6 +37,10 @@ function TaskEditDialog({ isOpen, task, assigneeOptions = [], onSave, onCancel }
             }
           >
             <option value="">Unassigned</option>
+
+            {form.assignee && !assigneeOptions.some((user) => user.name === form.assignee) && (
+              <option value={form.assignee}>{form.assignee}</option>
+            )}
 
             {assigneeOptions.map((user) => (
               <option key={`${user.role}-${user.id}`} value={user.name}>

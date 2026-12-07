@@ -65,33 +65,31 @@ function LoginPage({ onLogin, onRegister, message, theme, onToggleTheme }) {
           tasks, and track collaboration progress in one workspace.
         </p>
 
-        <div className="quality-box">
-          <h2>Prototype Scope</h2>
-          <ul>
-            <li>User login and registration</li>
-            <li>Music project management</li>
-            <li>Audio file upload validation</li>
-            <li>Task assignment and progress tracking</li>
-          </ul>
-        </div>
+        <p className="quality-box">Demo accounts, projects, and audio stay in this browser.</p>
       </section>
 
       <section className="auth-panel">
         <h2>Login</h2>
 
         <form onSubmit={submitLogin} className="form">
-          <label>Email</label>
+          <label htmlFor="login-email">Email</label>
           <input
+            id="login-email"
             type="email"
+            autoComplete="username"
+            required
             value={loginForm.email}
             onChange={(event) =>
               updateLoginField("email", event.target.value)
             }
           />
 
-          <label>Password</label>
+          <label htmlFor="login-password">Password</label>
           <input
+            id="login-password"
             type="password"
+            autoComplete="current-password"
+            required
             value={loginForm.password}
             onChange={(event) =>
               updateLoginField("password", event.target.value)
@@ -103,16 +101,25 @@ function LoginPage({ onLogin, onRegister, message, theme, onToggleTheme }) {
           </button>
         </form>
 
-        <p className="hint">Demo: demo@soundsphere.test / password123</p>
+        <button
+          type="button"
+          className="secondary-button demo-login-button"
+          onClick={() => onLogin("demo@soundsphere.test", "password123")}
+        >
+          Use demo account
+        </button>
 
         <div className="divider" />
 
         <h2>Create Account</h2>
 
         <form onSubmit={submitRegister} className="form">
-          <label>Display Name</label>
+          <label htmlFor="register-name">Display Name</label>
           <input
+            id="register-name"
             type="text"
+            autoComplete="nickname"
+            required
             placeholder="Enter your name"
             value={registerForm.name}
             onChange={(event) =>
@@ -120,9 +127,12 @@ function LoginPage({ onLogin, onRegister, message, theme, onToggleTheme }) {
             }
           />
 
-          <label>Email</label>
+          <label htmlFor="register-email">Email</label>
           <input
+            id="register-email"
             type="email"
+            autoComplete="username"
+            required
             placeholder="Enter your email"
             value={registerForm.email}
             onChange={(event) =>
@@ -130,9 +140,13 @@ function LoginPage({ onLogin, onRegister, message, theme, onToggleTheme }) {
             }
           />
 
-          <label>Password</label>
+          <label htmlFor="register-password">Password</label>
           <input
+            id="register-password"
             type="password"
+            autoComplete="new-password"
+            required
+            minLength={6}
             placeholder="Create a password"
             value={registerForm.password}
             onChange={(event) =>
@@ -145,7 +159,7 @@ function LoginPage({ onLogin, onRegister, message, theme, onToggleTheme }) {
           </button>
         </form>
 
-        {message && <p className="message">{message}</p>}
+        {message && <p className="message" role="status">{message}</p>}
       </section>
     </main>
   );
